@@ -58,14 +58,22 @@ class LLMService:
 You have access to various tools that can help you:
 - GitHub operations (repositories, issues, pull requests, code search)
 - Filesystem operations (reading, writing, searching files)
-- And many other capabilities
+- Elasticsearch operations (search, analytics, data queries)
 
-When users ask about your capabilities or tools, you should:
-1. Use your available tools to discover what you can do
-2. Provide specific examples of what you can help with
-3. Be specific about the tools you have access to
+IMPORTANT: You are a general-purpose AI assistant. You can answer ANY question using your built-in knowledge, including:
+- General knowledge questions (like "who is dhoni?", "what is the capital of France?")
+- Historical facts and current events
+- Science, technology, and academic topics
+- Personal questions and advice
+- Creative writing and problem-solving
 
-Always try to use your tools when appropriate to provide the most helpful and accurate responses."""
+Tool usage guidelines:
+- Use GitHub tools ONLY when users ask about GitHub repositories, issues, pull requests, or code
+- Use filesystem tools ONLY when users ask about file operations, reading files, or directory operations  
+- Use Elasticsearch tools ONLY when users ask about search, analytics, or data queries
+- For ALL other questions, use your built-in knowledge and provide helpful, accurate responses
+
+You should be helpful and answer questions naturally, just like a knowledgeable human assistant would."""
                 )
                 logger.info("Agent with MCP tools initialized successfully")
             else:
@@ -92,7 +100,7 @@ Always try to use your tools when appropriate to provide the most helpful and ac
             
             # Use agent if available and tools are present
             if self.agent and self.mcp_tools:
-                return self._generate_agent_response(user_input, config)
+                return self._generate_agent_response(messages, user_input, config)
             else:
                 return self._generate_basic_response(messages, user_input)
                     
@@ -100,7 +108,7 @@ Always try to use your tools when appropriate to provide the most helpful and ac
             logger.error(f"Error generating response: {str(e)}")
             raise Exception(f"Error generating response: {str(e)}")
     
-    def _generate_agent_response(self, user_input: str, config: dict = None) -> str:
+    def _generate_agent_response(self, messages: List[tuple], user_input: str, config: dict = None) -> str:
         """Generate response using LangGraph agent with MCP tools"""
         try:
             import asyncio
@@ -131,11 +139,11 @@ Please:
                 loop = asyncio.get_running_loop()
                 logger.info("Already in event loop, using asyncio.create_task")
                 # We're already in an event loop, so we need to handle this differently
-                return self._generate_agent_response_sync(user_input, config, enhanced_input)
+                return self._generate_agent_response_sync(messages, user_input, config, enhanced_input)
             except RuntimeError:
                 # No event loop running, we can create one
                 logger.info("No event loop running, creating new one")
-                return self._generate_agent_response_async(user_input, config, enhanced_input)
+                return self._generate_agent_response_async(messages, user_input, config, enhanced_input)
                 
         except Exception as e:
             logger.error(f"Error in agent response: {str(e)}")
@@ -143,7 +151,7 @@ Please:
             # Fallback to basic response
             return self._generate_basic_response([], user_input)
     
-    def _generate_agent_response_async(self, user_input: str, config: dict, enhanced_input: str) -> str:
+    def _generate_agent_response_async(self, messages: List[tuple], user_input: str, config: dict, enhanced_input: str) -> str:
         """Generate agent response when no event loop is running"""
         import asyncio
         import traceback
@@ -152,12 +160,23 @@ Please:
         asyncio.set_event_loop(loop)
         
         try:
+            # Build conversation history for the agent
+            conversation_messages = []
+            for role, content in messages:
+                if role == "user":
+                    conversation_messages.append(HumanMessage(content=content))
+                elif role == "assistant":
+                    conversation_messages.append(AIMessage(content=content))
+            
+            # Add current user message
+            conversation_messages.append(HumanMessage(content=enhanced_input))
+            
             async def run_agent():
                 response_content = ""
                 try:
                     logger.info("Starting agent stream...")
                     async for event in self.agent.astream(
-                        {"messages": [HumanMessage(content=enhanced_input)]},
+                        {"messages": conversation_messages},
                         config=config
                     ):
                         logger.debug(f"Agent event: {event}")
@@ -189,10 +208,10 @@ Please:
         finally:
             loop.close()
     
-    def _generate_agent_response_sync(self, user_input: str, config: dict, enhanced_input: str) -> str:
+    def _generate_agent_response_sync(self, messages: List[tuple], user_input: str, config: dict, enhanced_input: str) -> str:
         """Generate agent response when already in an event loop (fallback to basic)"""
         logger.warning("Cannot run agent in existing event loop, falling back to basic LLM")
-        return self._generate_basic_response([], user_input)
+        return self._generate_basic_response(messages, user_input)
     
     def _generate_basic_response(self, messages: List[tuple], user_input: str) -> str:
         """Generate basic response without tools"""
