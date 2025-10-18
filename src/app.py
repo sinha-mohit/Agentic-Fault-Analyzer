@@ -8,24 +8,21 @@ Features:
 - Clean UI
 """
 
-import os
 import time
 import uuid
-import json
 import logging
 from datetime import datetime
 from typing import Dict, Any, Optional, List
 import streamlit as st
-from dotenv import load_dotenv
-import redis
 from langchain_core.messages import HumanMessage, AIMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
+# Import local modules
+from utils.redis_client import redis_manager
+from config.settings import settings
+
 # Configure logging
 logging.basicConfig(level=logging.INFO)
-
-# Load environment variables
-load_dotenv()
 
 # Page configuration
 st.set_page_config(
@@ -58,28 +55,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-def get_redis_client():
-    """Get Redis client connection"""
-    try:
-        redis_host = os.getenv("REDIS_HOST", "localhost")
-        redis_port = int(os.getenv("REDIS_PORT", "6380"))
-        redis_db = int(os.getenv("REDIS_DB", "0"))
-        
-        client = redis.Redis(
-            host=redis_host,
-            port=redis_port,
-            db=redis_db,
-            decode_responses=True
-        )
-        
-        # Test connection
-        client.ping()
-        return client
-    except Exception as e:
-        logging.error(f"Failed to connect to Redis: {str(e)}")
-        st.error(f"Failed to connect to Redis: {str(e)}")
-        st.stop()
-
 def initialize_session_state():
     """Initialize all session state variables with proper defaults"""
     if "messages" not in st.session_state:
@@ -88,17 +63,14 @@ def initialize_session_state():
     if "current_chat_id" not in st.session_state:
         st.session_state.current_chat_id = None
     
-    if "redis_client" not in st.session_state:
-        st.session_state.redis_client = get_redis_client()
-    
     if "llm" not in st.session_state:
         try:
             logging.info("Initializing Google Gemini LLM...")
             st.session_state.llm = ChatGoogleGenerativeAI(
-                model="gemini-2.0-flash-exp",
-                temperature=0.7,
-                max_tokens=2048,
-                google_api_key=os.getenv("GOOGLE_API_KEY")
+                model=settings.LLM_MODEL,
+                temperature=settings.LLM_TEMPERATURE,
+                max_tokens=settings.LLM_MAX_TOKENS,
+                google_api_key=settings.GOOGLE_API_KEY
             )
             logging.info("LLM initialized successfully")
         except Exception as e:
@@ -158,27 +130,13 @@ def create_new_chat():
     st.session_state.current_chat_id = new_chat_id
     st.session_state.messages = []
     
-    # Store session metadata in Redis
-    session_data = {
-        "title": chat_title,
-        "created_at": datetime.now().isoformat(),
-        "last_updated": datetime.now().isoformat()
-    }
-    
+    # Store session in Redis
     try:
-        # Set session metadata with TTL
-        ttl_days = int(os.getenv("SESSION_TTL_DAYS", "7"))
-        ttl_seconds = ttl_days * 24 * 60 * 60
-        
-        st.session_state.redis_client.hset(
-            f"session:{new_chat_id}",
-            mapping=session_data
-        )
-        st.session_state.redis_client.expire(f"session:{new_chat_id}", ttl_seconds)
-        
-        logging.info(f"Session {new_chat_id} created with TTL {ttl_days} days")
+        redis_manager.create_session(new_chat_id, chat_title)
+        logging.info(f"Session {new_chat_id} created successfully")
     except Exception as e:
         logging.error(f"Failed to create session in Redis: {str(e)}")
+        st.error(f"Failed to create session: {str(e)}")
     
     st.rerun()
 
@@ -186,34 +144,10 @@ def save_current_chat():
     """Save the current chat session"""
     if st.session_state.current_chat_id and st.session_state.messages:
         try:
-            # Get existing session data
-            existing_session = st.session_state.redis_client.hgetall(f"session:{st.session_state.current_chat_id}")
-            
-            if existing_session:
-                title = existing_session.get("title", f"Chat {datetime.now().strftime('%Y-%m-%d %H:%M')}")
-                created_at = existing_session.get("created_at", datetime.now().isoformat())
-            else:
-                title = f"Chat {datetime.now().strftime('%Y-%m-%d %H:%M')}"
-                created_at = datetime.now().isoformat()
-            
-            # Update session data
-            session_data = {
-                "title": title,
-                "messages": json.dumps(st.session_state.messages),
-                "created_at": created_at,
-                "last_updated": datetime.now().isoformat()
-            }
-            
-            # Save to Redis with TTL
-            ttl_days = int(os.getenv("SESSION_TTL_DAYS", "7"))
-            ttl_seconds = ttl_days * 24 * 60 * 60
-            
-            st.session_state.redis_client.hset(
-                f"session:{st.session_state.current_chat_id}",
-                mapping=session_data
+            redis_manager.save_session(
+                st.session_state.current_chat_id, 
+                st.session_state.messages
             )
-            st.session_state.redis_client.expire(f"session:{st.session_state.current_chat_id}", ttl_seconds)
-            
             logging.info(f"Session {st.session_state.current_chat_id} saved successfully")
         except Exception as e:
             logging.error(f"Failed to save session to Redis: {str(e)}")
@@ -224,17 +158,11 @@ def load_chat_session(chat_id: str):
         logging.info(f"Loading chat session: {chat_id}")
         
         # Load the selected chat from Redis
-        session_data = st.session_state.redis_client.hgetall(f"session:{chat_id}")
+        session_data = redis_manager.load_session(chat_id)
         
         if session_data:
             st.session_state.current_chat_id = chat_id
-            
-            # Load messages
-            if "messages" in session_data:
-                st.session_state.messages = json.loads(session_data["messages"])
-            else:
-                st.session_state.messages = []
-            
+            st.session_state.messages = session_data.get("messages", [])
             st.rerun()
         else:
             st.error(f"Chat session {chat_id} not found")
@@ -246,13 +174,16 @@ def delete_chat_session(chat_id: str):
     """Delete a chat session"""
     try:
         # Delete from Redis
-        st.session_state.redis_client.delete(f"session:{chat_id}")
+        success = redis_manager.delete_session(chat_id)
         
-        # If we're deleting the current chat, create a new one
-        if st.session_state.current_chat_id == chat_id:
-            create_new_chat()
+        if success:
+            # If we're deleting the current chat, create a new one
+            if st.session_state.current_chat_id == chat_id:
+                create_new_chat()
+            else:
+                st.rerun()
         else:
-            st.rerun()
+            st.error(f"Failed to delete chat session {chat_id}")
             
         logging.info(f"Chat session {chat_id} deleted successfully")
     except Exception as e:
@@ -261,41 +192,11 @@ def delete_chat_session(chat_id: str):
 
 def list_chat_sessions() -> List[Dict[str, Any]]:
     """List all available chat sessions"""
-    sessions = []
     try:
-        # Get all session keys
-        for key in st.session_state.redis_client.scan_iter("session:*"):
-            session_id = key.replace("session:", "")
-            
-            # Get session data
-            session_data = st.session_state.redis_client.hgetall(key)
-            
-            if session_data:
-                # Get last message for preview
-                last_message = ""
-                if "messages" in session_data:
-                    try:
-                        messages = json.loads(session_data["messages"])
-                        if messages:
-                            last_message = messages[-1][1][:50] if len(messages[-1]) > 1 else ""
-                    except:
-                        pass
-                
-                sessions.append({
-                    'session_id': session_id,
-                    'title': session_data.get('title', f"Chat {session_id[:8]}"),
-                    'last_message': last_message,
-                    'created_at': session_data.get('created_at', ''),
-                    'last_updated': session_data.get('last_updated', '')
-                })
-        
-        # Sort by last updated (newest first)
-        sessions.sort(key=lambda x: x.get('last_updated', ''), reverse=True)
-        
+        return redis_manager.list_sessions()
     except Exception as e:
         logging.error(f"Failed to list chat sessions: {str(e)}")
-    
-    return sessions
+        return []
 
 def main():
     """Main application function"""
@@ -372,7 +273,7 @@ def main():
     # Show current chat info
     if st.session_state.current_chat_id:
         try:
-            session_data = st.session_state.redis_client.hgetall(f"session:{st.session_state.current_chat_id}")
+            session_data = redis_manager.load_session(st.session_state.current_chat_id)
             if session_data:
                 current_title = session_data.get("title", f"Chat {st.session_state.current_chat_id[:8]}")
                 st.markdown(f"**Current Chat:** {current_title}")
