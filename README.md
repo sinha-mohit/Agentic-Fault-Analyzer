@@ -106,6 +106,7 @@ MCP_GITHUB_ENABLED=true
 MCP_FILESYSTEM_ENABLED=true
 MCP_FILESYSTEM_ALLOWED_DIRS=/Users/mohit/Documents/Software-Development/Agentic-Fault-Analyzer
 MCP_ELASTICSEARCH_ENABLED=false
+ELASTICSEARCH_URL=http://host.docker.internal:9200
 
 # Redis Configuration
 REDIS_HOST=localhost
@@ -253,7 +254,7 @@ The application supports Elasticsearch integration through the MCP (Model Contex
    ```
 
 3. **Configure Elasticsearch connection**:
-   - The MCP server connects to Elasticsearch at `http://host.docker.internal:9200`
+   - Set `ELASTICSEARCH_URL` in your `.env` file (default: `http://host.docker.internal:9200`)
    - Make sure your Elasticsearch cluster is running and accessible
    - The MCP server will be available at `http://localhost:8089`
 

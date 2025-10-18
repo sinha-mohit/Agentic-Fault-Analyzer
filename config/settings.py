@@ -35,6 +35,7 @@ class Settings:
     MCP_FILESYSTEM_ENABLED = os.getenv("MCP_FILESYSTEM_ENABLED", "true").lower() == "true"
     MCP_FILESYSTEM_ALLOWED_DIRS = os.getenv("MCP_FILESYSTEM_ALLOWED_DIRS", os.getcwd())
     MCP_ELASTICSEARCH_ENABLED = os.getenv("MCP_ELASTICSEARCH_ENABLED", "false").lower() == "true"
+    ELASTICSEARCH_URL = os.getenv("ELASTICSEARCH_URL", "http://host.docker.internal:9200")
     
     @classmethod
     def validate(cls):
