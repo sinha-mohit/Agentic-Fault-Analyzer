@@ -86,9 +86,13 @@ class ChatController:
             
             # Generate and display assistant response
             with st.spinner("Generating response..."):
+                # Create config for agent (if using MCP tools)
+                config = {"configurable": {"thread_id": self.session_service.get_current_chat_id() or "default"}}
+                
                 assistant_response = self.llm_service.generate_response(
                     self.session_service.get_messages(), 
-                    user_input
+                    user_input,
+                    config=config
                 )
             
             # Display assistant response
@@ -133,13 +137,15 @@ class ChatController:
         """Render the sidebar with chat history"""
         current_chat_id = self.session_service.get_current_chat_id()
         sessions = self.get_chat_sessions()
+        mcp_status = self.session_service.get_mcp_status()
         
         self.ui_components.render_sidebar(
             current_chat_id=current_chat_id,
             sessions=sessions,
             on_new_chat=self.handle_new_chat,
             on_load_chat=self.handle_load_chat,
-            on_delete_chat=self.handle_delete_chat
+            on_delete_chat=self.handle_delete_chat,
+            mcp_status=mcp_status
         )
     
     def render_main_interface(self):

@@ -85,6 +85,31 @@ done
 
 print_success "Redis is ready!"
 
+# Start Elasticsearch MCP server (if enabled)
+if [ "${MCP_ELASTICSEARCH_ENABLED:-false}" = "true" ]; then
+    print_status "🔍 Starting Elasticsearch MCP server..."
+    docker-compose -f config/docker-compose.yml up -d elasticsearch-mcp
+    
+    # Wait for Elasticsearch MCP to be ready
+    print_status "⏳ Waiting for Elasticsearch MCP to be ready..."
+    timeout=30
+    counter=0
+    while ! curl -f http://localhost:8089/mcp > /dev/null 2>&1; do
+        if [ $counter -eq $timeout ]; then
+            print_warning "Elasticsearch MCP failed to start within $timeout seconds (continuing anyway)"
+            break
+        fi
+        sleep 2
+        counter=$((counter + 2))
+    done
+    
+    if [ $counter -lt $timeout ]; then
+        print_success "Elasticsearch MCP is ready!"
+    fi
+else
+    print_status "🔍 Elasticsearch MCP server disabled (set MCP_ELASTICSEARCH_ENABLED=true to enable)"
+fi
+
 # Start Streamlit application
 print_status "🌐 Starting Streamlit application..."
 print_success "Application will be available at: http://localhost:${APP_STREAMLIT_PORT:-8501}"

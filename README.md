@@ -7,8 +7,9 @@ A modern AI chatbot application built with Streamlit, Google Gemini, and Redis f
 - **AI-Powered Chat**: Powered by Google Gemini 2.0 Flash
 - **Persistent Storage**: Redis-based chat history with TTL
 - **Session Management**: Multiple chat sessions with auto-expiration
+- **MCP Integration**: GitHub, Filesystem, and Elasticsearch tools
 - **Clean UI**: Modern, responsive Streamlit interface
-- **Docker Support**: Easy Redis deployment with Docker Compose
+- **Docker Support**: Easy Redis and Elasticsearch MCP deployment
 - **Modular Architecture**: Clean, maintainable code structure
 
 ## 📁 Project Structure
@@ -90,6 +91,21 @@ Create a `.env` file in the project root:
 ```env
 # Google AI Configuration
 GOOGLE_API_KEY=your_google_api_key_here
+
+# LLM Configuration
+LLM_MODEL=gemini-2.0-flash-exp
+LLM_TEMPERATURE=0.7
+LLM_MAX_TOKENS=2048
+
+# GitHub Configuration (for MCP GitHub tools)
+GITHUB_TOKEN=your_github_token_here
+
+# MCP Configuration
+MCP_ENABLED=true
+MCP_GITHUB_ENABLED=true
+MCP_FILESYSTEM_ENABLED=true
+MCP_FILESYSTEM_ALLOWED_DIRS=/Users/mohit/Documents/Software-Development/Agentic-Fault-Analyzer
+MCP_ELASTICSEARCH_ENABLED=false
 
 # Redis Configuration
 REDIS_HOST=localhost
@@ -215,6 +231,45 @@ docker-compose -f config/docker-compose.yml down
 - **Real-time Updates**: Instant message display
 - **Session Sidebar**: Easy navigation between chats
 - **Clean UI**: Modern, intuitive interface
+
+## 🔍 Elasticsearch MCP Server
+
+The application supports Elasticsearch integration through the MCP (Model Context Protocol) server. This allows the AI agent to interact with Elasticsearch clusters for search and data operations.
+
+### Configuration
+
+1. **Enable Elasticsearch MCP** in your `.env` file:
+   ```env
+   MCP_ELASTICSEARCH_ENABLED=true
+   ```
+
+2. **Start the Elasticsearch MCP server**:
+   ```bash
+   # The server will be automatically started by the start script
+   ./scripts/start.sh
+   
+   # Or manually start with Docker Compose
+   docker-compose -f config/docker-compose.yml up -d elasticsearch-mcp
+   ```
+
+3. **Configure Elasticsearch connection**:
+   - The MCP server connects to Elasticsearch at `http://host.docker.internal:9200`
+   - Make sure your Elasticsearch cluster is running and accessible
+   - The MCP server will be available at `http://localhost:8089`
+
+### Usage
+
+Once enabled, the AI agent will have access to Elasticsearch tools and can:
+- Search documents in Elasticsearch indices
+- Create and manage indices
+- Perform aggregations and analytics
+- Query and filter data
+
+### Docker Compose Services
+
+The application includes the following services:
+- **Redis**: Chat history and session storage
+- **Elasticsearch MCP**: Elasticsearch integration server
 
 ## 🔍 Troubleshooting
 

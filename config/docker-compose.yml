@@ -19,6 +19,24 @@ services:
     networks:
       - agentic-network
 
+  elasticsearch-mcp:
+    image: docker.elastic.co/mcp/elasticsearch
+    container_name: agentic-fault-analyzer-elasticsearch-mcp
+    restart: unless-stopped
+    ports:
+      - "8089:8080"
+    environment:
+      - ES_URL=http://host.docker.internal:9200
+    command: ["http"]
+    networks:
+      - agentic-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/mcp"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
 volumes:
   redis_data:
     driver: local

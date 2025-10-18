@@ -25,9 +25,16 @@ class Settings:
     APP_STREAMLIT_HOST = os.getenv("APP_STREAMLIT_HOST", "0.0.0.0")
     
     # LLM Configuration
-    LLM_MODEL = "gemini-2.0-flash-exp"
-    LLM_TEMPERATURE = 0.7
-    LLM_MAX_TOKENS = 2048
+    LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.0-flash-exp")
+    LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.7"))
+    LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "2048"))
+    
+    # MCP Configuration
+    MCP_ENABLED = os.getenv("MCP_ENABLED", "true").lower() == "true"
+    MCP_GITHUB_ENABLED = os.getenv("MCP_GITHUB_ENABLED", "true").lower() == "true"
+    MCP_FILESYSTEM_ENABLED = os.getenv("MCP_FILESYSTEM_ENABLED", "true").lower() == "true"
+    MCP_FILESYSTEM_ALLOWED_DIRS = os.getenv("MCP_FILESYSTEM_ALLOWED_DIRS", os.getcwd())
+    MCP_ELASTICSEARCH_ENABLED = os.getenv("MCP_ELASTICSEARCH_ENABLED", "false").lower() == "true"
     
     @classmethod
     def validate(cls):

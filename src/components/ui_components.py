@@ -57,7 +57,8 @@ class UIComponents:
         sessions: List[Dict[str, Any]],
         on_new_chat: Callable,
         on_load_chat: Callable,
-        on_delete_chat: Callable
+        on_delete_chat: Callable,
+        mcp_status: Dict[str, Any] = None
     ):
         """Render the sidebar with chat history and controls"""
         with st.sidebar:
@@ -106,6 +107,20 @@ class UIComponents:
                     
             else:
                 st.info("No chat history yet. Start a conversation!")
+            
+            st.markdown("---")
+            
+            # MCP Status Section
+            if mcp_status:
+                st.markdown("### 🔧 MCP Tools")
+                if mcp_status.get("initialized", False):
+                    st.success(f"✅ {mcp_status.get('tools_count', 0)} tools available")
+                    if mcp_status.get("tool_names"):
+                        with st.expander("Available Tools"):
+                            for tool_name in mcp_status["tool_names"]:
+                                st.text(f"• {tool_name}")
+                else:
+                    st.warning("⚠️ MCP tools not available")
             
             st.markdown("---")
             st.markdown("### Instructions")
