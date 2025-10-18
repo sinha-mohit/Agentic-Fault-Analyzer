@@ -1,16 +1,18 @@
 # Agentic Fault Analyzer
 
-A modern AI chatbot application built with Streamlit, Google Gemini, and Redis for persistent chat history.
+A modern AI chatbot application built with Streamlit, Google Gemini, LangGraph, and Redis for persistent chat history with advanced MCP (Model Context Protocol) integration.
 
 ## 🚀 Features
 
-- **AI-Powered Chat**: Powered by Google Gemini 2.0 Flash
-- **Persistent Storage**: Redis-based chat history with TTL
+- **AI-Powered Chat**: Powered by Google Gemini 2.0 Flash with intelligent conversation context
+- **Persistent Storage**: Redis-based chat history with TTL and session management
+- **Advanced Agent**: LangGraph-powered agent with MCP tool integration
+- **MCP Integration**: GitHub, Filesystem, and Elasticsearch tools via Model Context Protocol
+- **Conversation Context**: Maintains full conversation history and context awareness
 - **Session Management**: Multiple chat sessions with auto-expiration
-- **MCP Integration**: GitHub, Filesystem, and Elasticsearch tools
 - **Clean UI**: Modern, responsive Streamlit interface
 - **Docker Support**: Easy Redis and Elasticsearch MCP deployment
-- **Modular Architecture**: Clean, maintainable code structure
+- **Modular Architecture**: Clean, maintainable code following SOLID principles
 
 ## 📁 Project Structure
 
@@ -18,13 +20,25 @@ A modern AI chatbot application built with Streamlit, Google Gemini, and Redis f
 agentic-fault-analyzer/
 ├── src/                    # Main application code
 │   ├── __init__.py
-│   └── app.py             # Streamlit application
+│   ├── app.py             # Streamlit application entry point
+│   ├── components/        # UI components
+│   │   ├── __init__.py
+│   │   └── ui_components.py # Streamlit UI rendering
+│   ├── controllers/       # Application controllers
+│   │   ├── __init__.py
+│   │   └── chat_controller.py # Chat interaction controller
+│   └── services/          # Business logic services
+│       ├── __init__.py
+│       ├── llm_service.py    # LLM and agent service
+│       ├── chat_service.py # Chat session management
+│       ├── session_service.py # Streamlit session state
+│       └── mcp_service.py  # MCP client and tools
 ├── utils/                  # Utility modules
 │   ├── __init__.py
 │   └── redis_client.py    # Redis chat session manager
 ├── config/                 # Configuration files
 │   ├── __init__.py
-│   ├── docker-compose.yml # Redis service configuration
+│   ├── docker-compose.yml # Redis and Elasticsearch MCP services
 │   ├── env.example        # Environment variables template
 │   └── settings.py        # Application settings
 ├── scripts/                # Utility scripts
@@ -133,32 +147,102 @@ The application uses Redis for chat session persistence:
 ### Core Components
 
 1. **Streamlit App** (`src/app.py`)
-   - Main user interface
-   - Chat interaction handling
-   - Session state management
+   - Main application entry point
+   - Orchestrates UI and services
 
-2. **Redis Manager** (`utils/redis_client.py`)
+2. **UI Components** (`src/components/ui_components.py`)
+   - Streamlit UI rendering
+   - Sidebar and chat interface
+   - MCP status display
+
+3. **Chat Controller** (`src/controllers/chat_controller.py`)
+   - Handles user interactions
+   - Manages chat sessions
+   - Coordinates between UI and services
+
+4. **LLM Service** (`src/services/llm_service.py`)
+   - Google Gemini integration
+   - LangGraph agent with MCP tools
+   - Conversation context management
+
+5. **MCP Service** (`src/services/mcp_service.py`)
+   - Model Context Protocol client
+   - GitHub, Filesystem, and Elasticsearch tools
+   - Tool discovery and management
+
+6. **Chat Service** (`src/services/chat_service.py`)
    - Chat session persistence
+   - Redis integration
+   - Session lifecycle management
+
+7. **Session Service** (`src/services/session_service.py`)
+   - Streamlit session state
+   - Service initialization
+   - MCP status tracking
+
+8. **Redis Manager** (`utils/redis_client.py`)
+   - Redis connection handling
+   - Session persistence
    - TTL management
-   - Connection handling
-
-3. **Configuration** (`config/settings.py`)
-   - Environment variable management
-   - Application settings
-   - Validation
-
-4. **Docker Services** (`config/docker-compose.yml`)
-   - Redis service definition
-   - Health checks
-   - Volume persistence
 
 ### Data Flow
 
 ```
-User Input → Streamlit App → Google Gemini → Response
+User Input → Chat Controller → LLM Service → LangGraph Agent
      ↓                              ↑
-Redis Storage ← Session Manager ← Chat History
+Redis Storage ← Chat Service ← Session Service ← MCP Tools
 ```
+
+### MCP Integration Flow
+
+```
+User Query → Agent → MCP Service → External Tools (GitHub/FS/ES)
+     ↓                              ↑
+Response ← LLM Service ← Tool Results ← MCP Client
+```
+
+## 🏛️ Modular Architecture & SOLID Principles
+
+### Architecture Overview
+
+The application follows a clean, modular architecture based on SOLID principles:
+
+#### Single Responsibility Principle (SRP)
+- **UI Components**: Only handles Streamlit UI rendering
+- **Chat Controller**: Only manages chat interactions
+- **LLM Service**: Only handles LLM and agent operations
+- **MCP Service**: Only manages MCP client and tools
+- **Chat Service**: Only manages chat session persistence
+
+#### Open/Closed Principle (OCP)
+- **Service Interfaces**: Easy to extend with new services
+- **MCP Integration**: New tools can be added without modifying existing code
+- **UI Components**: New components can be added without changing existing ones
+
+#### Liskov Substitution Principle (LSP)
+- **Service Abstractions**: Services can be replaced with implementations
+- **Interface Consistency**: All services follow consistent patterns
+
+#### Interface Segregation Principle (ISP)
+- **Focused Interfaces**: Each service has specific, focused responsibilities
+- **No Fat Interfaces**: Services don't depend on methods they don't use
+
+#### Dependency Inversion Principle (DIP)
+- **Service Dependencies**: High-level modules don't depend on low-level modules
+- **Abstraction Layers**: Services depend on abstractions, not concretions
+
+### Module Responsibilities
+
+| Module | Responsibility | Dependencies |
+|--------|---------------|--------------|
+| `app.py` | Application orchestration | Controllers, Services |
+| `ui_components.py` | UI rendering | None (pure UI) |
+| `chat_controller.py` | Chat interaction logic | Services |
+| `llm_service.py` | LLM and agent operations | MCP Service |
+| `mcp_service.py` | MCP client management | External MCP servers |
+| `chat_service.py` | Chat persistence | Redis Manager |
+| `session_service.py` | Session state management | All services |
+| `redis_client.py` | Redis operations | None (pure data) |
 
 ## 🔧 Development
 
@@ -181,10 +265,19 @@ mypy src/ utils/ config/
 
 ### Adding New Features
 
-1. **New utilities**: Add to `utils/` directory
-2. **Configuration changes**: Update `config/settings.py`
-3. **UI changes**: Modify `src/app.py`
-4. **Dependencies**: Update `requirements.txt`
+1. **New Services**: Add to `src/services/` directory
+2. **New UI Components**: Add to `src/components/` directory
+3. **New Controllers**: Add to `src/controllers/` directory
+4. **Configuration Changes**: Update `config/settings.py`
+5. **Dependencies**: Update `requirements.txt`
+
+### Code Organization
+
+- **Services**: Business logic and external integrations
+- **Controllers**: Application flow and user interaction handling
+- **Components**: Reusable UI components
+- **Utils**: Pure utility functions and data management
+- **Config**: Configuration and environment management
 
 ## 🐳 Docker Deployment
 
@@ -222,8 +315,11 @@ docker-compose -f config/docker-compose.yml down
 
 ### AI Integration
 
-- **Google Gemini**: Latest 2.0 Flash model
-- **Context Awareness**: Maintains conversation context
+- **Google Gemini**: Latest 2.0 Flash model with advanced reasoning
+- **LangGraph Agent**: Intelligent agent with tool integration
+- **Conversation Context**: Full conversation history and context awareness
+- **MCP Tools**: GitHub, Filesystem, and Elasticsearch integration
+- **Smart Tool Usage**: Agent intelligently chooses when to use tools vs. built-in knowledge
 - **Error Handling**: Graceful fallbacks for API issues
 
 ### User Interface
@@ -231,7 +327,61 @@ docker-compose -f config/docker-compose.yml down
 - **Responsive Design**: Works on desktop and mobile
 - **Real-time Updates**: Instant message display
 - **Session Sidebar**: Easy navigation between chats
+- **MCP Status Display**: Shows available tools and their status
 - **Clean UI**: Modern, intuitive interface
+- **Context Awareness**: Maintains conversation flow and context
+
+## 🧠 Conversation Context & MCP Integration
+
+### Conversation Context
+
+The application features advanced conversation context management:
+
+- **Full History**: Maintains complete conversation history across messages
+- **Context Awareness**: Agent understands pronouns and references from previous messages
+- **Natural Flow**: Seamless conversation experience without losing context
+- **Smart Responses**: Agent can answer follow-up questions that depend on previous context
+
+**Example:**
+```
+User: "who is dhoni?"
+Agent: "MS Dhoni is a legendary Indian cricketer..."
+
+User: "when was he born?"
+Agent: "MS Dhoni was born on July 7, 1981..." (remembers "he" refers to Dhoni)
+```
+
+### MCP (Model Context Protocol) Integration
+
+The application integrates with external tools through the Model Context Protocol:
+
+#### Available MCP Tools
+
+1. **GitHub Tools** (when `MCP_GITHUB_ENABLED=true`)
+   - Repository operations
+   - Issue and pull request management
+   - Code search and analysis
+   - Commit history and branches
+
+2. **Filesystem Tools** (when `MCP_FILESYSTEM_ENABLED=true`)
+   - File reading and writing
+   - Directory operations
+   - File search and analysis
+   - Code file operations
+
+3. **Elasticsearch Tools** (when `MCP_ELASTICSEARCH_ENABLED=true`)
+   - Document search and indexing
+   - Data aggregation and analytics
+   - Index management
+   - Query operations
+
+#### Smart Tool Usage
+
+The agent intelligently chooses when to use tools:
+- **General Knowledge**: Uses built-in knowledge for questions like "who is dhoni?"
+- **GitHub Operations**: Uses GitHub tools for repository-related queries
+- **File Operations**: Uses filesystem tools for file-related tasks
+- **Search Operations**: Uses Elasticsearch tools for data queries
 
 ## 🔍 Elasticsearch MCP Server
 
@@ -272,6 +422,27 @@ The application includes the following services:
 - **Redis**: Chat history and session storage
 - **Elasticsearch MCP**: Elasticsearch integration server
 
+## 🆕 Recent Improvements
+
+### Version 2.0 Features
+
+- ✅ **Conversation Context**: Full conversation history and context awareness
+- ✅ **LangGraph Integration**: Advanced agent with tool integration
+- ✅ **MCP Protocol**: Model Context Protocol for external tool integration
+- ✅ **Modular Architecture**: Clean, maintainable code following SOLID principles
+- ✅ **Smart Tool Usage**: Agent intelligently chooses when to use tools
+- ✅ **Enhanced UI**: MCP status display and improved user experience
+- ✅ **Docker Integration**: Redis and Elasticsearch MCP services
+- ✅ **Configuration Management**: Externalized settings and environment variables
+
+### Key Fixes
+
+- 🔧 **Conversation Context**: Fixed agent losing context between messages
+- 🔧 **Variable Scope**: Resolved UnboundLocalError in async functions
+- 🔧 **Tool Integration**: Improved MCP tool discovery and usage
+- 🔧 **Error Handling**: Better fallbacks and error recovery
+- 🔧 **Session Management**: Enhanced Redis session persistence
+
 ## 🔍 Troubleshooting
 
 ### Common Issues
@@ -293,10 +464,25 @@ The application includes the following services:
    # Verify API key is valid
    ```
 
-3. **Port Already in Use**
+3. **MCP Tools Not Available**
+   ```bash
+   # Check MCP configuration
+   cat .env | grep MCP_
+   
+   # Verify MCP services are running
+   docker-compose -f config/docker-compose.yml ps
+   ```
+
+4. **Port Already in Use**
    ```bash
    # Change port in .env
    APP_STREAMLIT_PORT=8502
+   ```
+
+5. **Conversation Context Issues**
+   ```bash
+   # Check if agent is properly initialized
+   # Look for "Agent with MCP tools initialized successfully" in logs
    ```
 
 ### Logs
@@ -307,6 +493,9 @@ streamlit run src/app.py --logger.level debug
 
 # View Redis logs
 docker-compose -f config/docker-compose.yml logs redis
+
+# View Elasticsearch MCP logs
+docker-compose -f config/docker-compose.yml logs elasticsearch-mcp
 ```
 
 ## 🤝 Contributing
